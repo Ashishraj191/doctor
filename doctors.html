@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medical Text Analyzer</title>
+    <!-- Tailwind CSS CDN for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: "Inter", sans-serif;
+            background-color: #f3f4f6;
+        }
+        .video-container {
+            position: relative;
+            width: 100%;
+            padding-bottom: 75%; /* 4:3 aspect ratio (or adjust as needed) */
+            background-color: #000;
+            border-radius: 0.5rem;
+            overflow: hidden;
+            display: none; /* Hidden by default */
+        }
+        .video-container.active {
+            display: block;
+        }
+        .video-container video {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .capture-button-overlay {
+            position: absolute;
+            bottom: 1rem;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+    <div class="bg-white p-8 rounded-lg shadow-xl w-full max-w-2xl">
+        <h1 class="text-3xl font-bold text-center text-blue-800 mb-6">Medical Text Analyzer</h1>
+
+        <!-- Input Area -->
+        <div class="mb-6">
+            <label for="medicalText" class="block text-gray-700 text-sm font-bold mb-2">
+                Enter Medical Text (or use image/camera):
+            </label>
+            <textarea
+                id="medicalText"
+                class="shadow appearance-none border rounded-lg w-full py-3 px-4 text-gray-700 leading-tight focus:outline-none focus:shadow-outline focus:ring-2 focus:ring-blue-400 h-32 resize-y mb-4"
+                placeholder="E.g., Patient presented with severe chest pain and shortness of breath. Diagnosis: Acute Myocardial Infarction. Prescribed Aspirin 81mg daily."
+            ></textarea>
+
+            <div class="flex flex-col sm:flex-row space-y-4 sm:space-y-0 sm:space-x-4 justify-center mb-4">
+                <input type="file" id="imageUpload" accept="image/*" class="block w-full text-sm text-gray-500
+                    file:mr-4 file:py-2 file:px-4
+                    file:rounded-full file:border-0
+                    file:text-sm file:font-semibold
+                    file:bg-blue-50 file:text-blue-700
+                    hover:file:bg-blue-100 cursor-pointer"
+                />
+                <button
+                    id="cameraButton"
+                    class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg focus:outline-none focus:shadow-outline transition duration-300 ease-in-out shadow-md hover:shadow-lg w-full sm:w-auto"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5 inline-block mr-2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175-.435.063-.87.14-1.292.23-.974.24-1.91.543-2.822.886-.36.134-.734.298-1.077.472M9.166 21c-2.31-.054-4.526-.6-6.68-1.556a3.193 3.193 0 0 1-1.92-2.583c-.026-.531-.053-1.06-.053-1.597V8.718a3.194 3.194 0 0 1 1.92-2.583 26.685 26.685 0 0 0 6.68-1.556m-6.68 1.556a3.193 3.193 0 0 1-1.92-2.583c-.026-.531-.053-1.06-.053-1.597V8.718a3.194 3.194 0 0 1 1.92-2.583 26.685 26.685 0 0 0 6.68-1.556m0 0a13.36 13.36 0 0 0 3.868-3.042C12.443 2.81 10.744 1.256 8.791.956c-1.258-.2-2.508-.433-3.737-.693-1.39-.3-2.758-.553-4.093-.76C2.396.657 1.815.518 1.2.404m11.2 0a13.36 13.36 0 0 0 3.868-3.042C12.443 2.81 10.744 1.256 8.791.956c-1.258-.2-2.508-.433-3.737-.693-1.39-.3-2.758-.553-4.093-.76C2.396.657 1.815.518 1.2.404m0 0c-.38.054-.757.112-1.134.175-.435.063-.87.14-1.292.23-.974.24-1.91.543-2.822.886-.36.134-.734.298-1.077.472m-.504 19.553C14.717 21.984 16.59 22.18 18.257 21c1.246-.94 2.406-2.227 3.38-3.568.141-.194.282-.413.415-.623m-4.385-17.724a3.193 3.193 0 0 1-1.92-2.583c-.026-.531-.053-1.06-.053-1.597V8.718a3.194 3.194 0 0 1 1.92-2.583 26.685 26.685 0 0 0 6.68-1.556m-4.385-17.724a3.193 3.193 0 0 1-1.92-2.583c-.026-.531-.053-1.06-.053-1.597V8.718a3.194 3.194 0 0 1 1.92-2.583 26.685 26.685 0 0 0 6.68-1.556m0 0c.38.054.757.112 1.134.175.435.063.87.14 1.292.23.974.24 1.91.543 2.822.886.36.134.734.298 1.077.472" />
+                    </svg>
+                    Take Photo
+                </button>
+            </div>
+            <div id="cameraView" class="video-container rounded-lg shadow-md mb-4">
+                <video id="videoFeed" class="rounded-lg" autoplay playsinline></video>
+                <canvas id="cameraCanvas" class="hidden"></canvas>
+                <div class="capture-button-overlay">
+                    <button
+                        id="capturePhotoButton"
+                        class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-full focus:outline-none focus:shadow-outline transition duration-300 ease-in-out shadow-lg hover:shadow-xl"
+                    >
+                        Capture
+                    </button>
+                    <button
+                        id="cancelCameraButton"
+                        class="bg-gray-400 hover:bg-gray-500 text-white font-bold py-2 px-4 rounded-full ml-4 focus:outline-none focus:shadow-outline transition duration-300 ease-in-out shadow-lg hover:shadow-xl"
+                    >
+                        Cancel
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Analyze Button -->
+        <div class="flex items-center justify-center mb-6">
+            <button
+                id="analyzeButton"
+                class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg focus:outline-none focus:shadow-outline transition duration-300 ease-in-out shadow-md hover:shadow-lg"
+            >
+                Analyze Medical Text
+            </button>
+        </div>
+
+        <!-- Loading Indicators -->
+        <div id="ocrLoadingIndicator" class="text-center text-purple-500 font-semibold hidden mb-4">
+            Performing OCR...
+        </div>
+        <div id="nlpLoadingIndicator" class="text-center text-blue-500 font-semibold hidden mb-4">
+            Analyzing Medical Text with NLP...
+        </div>
+
+        <!-- Results Display -->
+        <div id="results" class="bg-blue-50 p-6 rounded-lg border border-blue-200 mt-6 hidden">
+            <h2 class="text-xl font-semibold text-blue-700 mb-4">Analysis Results:</h2>
+            <p id="sourceInfo" class="text-gray-600 text-sm italic mb-3"></p>
+            <pre id="jsonOutput" class="whitespace-pre-wrap text-gray-800 text-sm"></pre>
+        </div>
+
+        <!-- Error Message -->
+        <div id="errorMessage" class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg relative hidden mt-4" role="alert">
+            <strong class="font-bold">Error!</strong>
+            <span class="block sm:inline" id="errorText">Something went wrong during analysis. Please try again.</span>
+        </div>
+    </div>
+
+    <!-- Tesseract.js CDN -->
+    <script src='https://unpkg.com/tesseract.js@2.1.0/dist/tesseract.min.js'></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const medicalTextarea = document.getElementById('medicalText');
+            const imageUpload = document.getElementById('imageUpload');
+            const cameraButton = document.getElementById('cameraButton');
+            const cameraView = document.getElementById('cameraView');
+            const videoFeed = document.getElementById('videoFeed');
+            const cameraCanvas = document.getElementById('cameraCanvas');
+            const capturePhotoButton = document.getElementById('capturePhotoButton');
+            const cancelCameraButton = document.getElementById('cancelCameraButton');
+            const analyzeButton = document.getElementById('analyzeButton');
+            const ocrLoadingIndicator = document.getElementById('ocrLoadingIndicator');
+            const nlpLoadingIndicator = document.getElementById('nlpLoadingIndicator');
+            const resultsDiv = document.getElementById('results');
+            const jsonOutput = document.getElementById('jsonOutput');
+            const errorMessageDiv = document.getElementById('errorMessage');
+            const errorTextSpan = document.getElementById('errorText');
+            const sourceInfo = document.getElementById('sourceInfo');
+
+            let mediaStream = null; // To hold the camera stream
+
+            function showLoading(indicator) {
+                indicator.classList.remove('hidden');
+            }
+
+            function hideLoading(indicator) {
+                indicator.classList.add('hidden');
+            }
+
+            function displayError(message) {
+                errorTextSpan.textContent = message;
+                errorMessageDiv.classList.remove('hidden');
+                hideLoading(ocrLoadingIndicator);
+                hideLoading(nlpLoadingIndicator);
+            }
+
+            function clearResultsAndErrors() {
+                resultsDiv.classList.add('hidden');
+                errorMessageDiv.classList.add('hidden');
+                jsonOutput.textContent = '';
+                sourceInfo.textContent = '';
+            }
+
+            // --- Camera Functionality ---
+            cameraButton.addEventListener('click', async () => {
+                clearResultsAndErrors();
+                if (cameraView.classList.contains('active')) {
+                    // If camera is active, close it
+                    stopCamera();
+                } else {
+                    // Otherwise, open camera
+                    try {
+                        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                        videoFeed.srcObject = stream;
+                        mediaStream = stream;
+                        cameraView.classList.add('active');
+                        imageUpload.value = ''; // Clear any selected image
+                        medicalTextarea.value = ''; // Clear textarea
+                    } catch (err) {
+                        console.error('Error accessing camera:', err);
+                        displayError('Could not access camera. Please ensure permissions are granted.');
+                        cameraView.classList.remove('active');
+                    }
+                }
+            });
+
+            capturePhotoButton.addEventListener('click', () => {
+                if (mediaStream) {
+                    const videoWidth = videoFeed.videoWidth;
+                    const videoHeight = videoFeed.videoHeight;
+
+                    cameraCanvas.width = videoWidth;
+                    cameraCanvas.height = videoHeight;
+                    const context = cameraCanvas.getContext('2d');
+                    context.drawImage(videoFeed, 0, 0, videoWidth, videoHeight);
+
+                    // Stop camera after capturing
+                    stopCamera();
+                }
+            });
+
+            cancelCameraButton.addEventListener('click', () => {
+                stopCamera();
+            });
+
+            function stopCamera() {
+                if (mediaStream) {
+                    mediaStream.getTracks().forEach(track => track.stop());
+                    videoFeed.srcObject = null;
+                    mediaStream = null;
+                }
+                cameraView.classList.remove('active');
+            }
+
+            // --- Main Analyze Logic ---
+            analyzeButton.addEventListener('click', async () => {
+                clearResultsAndErrors();
+
+                let textToProcess = medicalTextarea.value.trim();
+                let processingSource = 'Text Input';
+
+                if (textToProcess) {
+                    // Textarea has content, proceed with NLP
+                    sourceInfo.textContent = 'Source: Text Input';
+                    await performNlpAnalysis(textToProcess);
+                } else if (imageUpload.files.length > 0) {
+                    // Image uploaded, perform OCR then NLP
+                    processingSource = 'Image Upload';
+                    sourceInfo.textContent = 'Source: Image Upload (OCR)';
+                    showLoading(ocrLoadingIndicator);
+                    try {
+                        const file = imageUpload.files[0];
+                        const { data: { text } } = await Tesseract.recognize(
+                            file,
+                            'eng', // Language
+                            { logger: m => console.log(m) } // Optional: for progress logs
+                        );
+                        hideLoading(ocrLoadingIndicator);
+                        medicalTextarea.value = text; // Populate textarea with OCR result
+                        await performNlpAnalysis(text);
+                    } catch (error) {
+                        displayError('OCR failed: ' + error.message);
+                        console.error('OCR Error:', error);
+                    }
+                } else if (cameraCanvas.width > 0 && cameraCanvas.height > 0) {
+                    // Image captured from camera, perform OCR then NLP
+                    processingSource = 'Camera Capture';
+                    sourceInfo.textContent = 'Source: Camera Capture (OCR)';
+                    showLoading(ocrLoadingIndicator);
+                    try {
+                        const { data: { text } } = await Tesseract.recognize(
+                            cameraCanvas.toDataURL('image/png'), // Get data URL from canvas
+                            'eng',
+                            { logger: m => console.log(m) }
+                        );
+                        hideLoading(ocrLoadingIndicator);
+                        medicalTextarea.value = text; // Populate textarea with OCR result
+                        await performNlpAnalysis(text);
+                    } catch (error) {
+                        displayError('OCR failed: ' + error.message);
+                        console.error('OCR Error:', error);
+                    } finally {
+                        // Clear canvas after processing
+                        cameraCanvas.getContext('2d').clearRect(0, 0, cameraCanvas.width, cameraCanvas.height);
+                        cameraCanvas.width = 0;
+                        cameraCanvas.height = 0;
+                    }
+                } else {
+                    displayError('Please enter text, upload an image, or take a photo to analyze.');
+                }
+            });
+
+            async function performNlpAnalysis(text) {
+                if (!text.trim()) {
+                    displayError('No text to analyze after OCR. Please try a clearer image.');
+                    return;
+                }
+
+                showLoading(nlpLoadingIndicator);
+
+                try {
+                    // In a real application, you would send this text to your backend API endpoint.
+                    // For this example, we'll simulate a fetch call.
+                    const response = await fetch('/analyze_medical_text', { // Hypothetical backend endpoint
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ text: text }),
+                    });
+
+                    if (!response.ok) {
+                        const errorData = await response.json();
+                        throw new Error(errorData.message || 'Server error during analysis.');
+                    }
+
+                    const data = await response.json();
+                    jsonOutput.textContent = JSON.stringify(data, null, 2);
+                    resultsDiv.classList.remove('hidden');
+
+                } catch (error) {
+                    console.error('Analysis error:', error);
+                    displayError(error.message || 'Failed to connect to the analysis service.');
+                } finally {
+                    hideLoading(nlpLoadingIndicator);
+                }
+            }
+
+            // Clear image input if text is typed or camera is activated
+            medicalTextarea.addEventListener('input', () => {
+                imageUpload.value = '';
+                stopCamera(); // Stop camera if user starts typing
+            });
+
+            imageUpload.addEventListener('change', () => {
+                medicalTextarea.value = ''; // Clear textarea if image is selected
+                stopCamera(); // Stop camera if image is selected
+            });
+        });
+    </script>
+</body>
+</html>
